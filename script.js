@@ -437,7 +437,13 @@ async function exportNotes() {
         return;
     }
 
-    
+    try { await saveBeforeLeaving(); }
+    catch(error) {
+        showActivity("Save failed, retry logging in");
+        return;
+    }
+
+
     const note = notes.find(n=>n.id === activeNoteId);
     if(!note) {
         alert("Note not found");
@@ -1242,6 +1248,11 @@ async function logIn() {
 }
 
 async function logOut() {
+    try {await SaveCurrent();} 
+    catch (error) {
+        showActivity("Save failed, retry logging in");
+        return;
+    }
     const { error } = await supabase.auth.signOut();
 
     if (error) {
