@@ -110,9 +110,20 @@ function SaveCurrent() {
     return saveQueue;
 }
 
+async function saveBeforeLeaving() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    const note = notes.find(n => n.id === activeNoteId)
+    if (!note || note.role === "viewer") return;
+    const status = document.getElementById("save-status").textContent;
+    if (!note.cloudId || status !== "Saved" || saveInProgress) {
+        await SaveCurrent();
+    }
+}
+
 async function CreateNote() {
     if (activeNoteId) {
-        await SaveCurrent();
+        await saveBeforeLeaving();
     }
 
     const selectElement = document.getElementById("editor-type");
@@ -236,7 +247,7 @@ function renderNotes() {
 async function openNote(id) {
     clearTimeout(saveTimer);
     if (activeNoteId) {
-        await SaveCurrent();
+        await saveBeforeLeaving();
     }
     const note = notes.find(n => n.id === id);
     if (!note) return;
@@ -425,7 +436,7 @@ async function exportNotes() {
         alert("No note selected to export");
         return;
     }
-    await SaveCurrent();
+
     
     const note = notes.find(n=>n.id === activeNoteId);
     if(!note) {
@@ -1205,12 +1216,11 @@ async function signUp() {
     });
 
     if (error) {
-        alert("Sign-up failed: " + error.message);
-        showActivity("Sign-up failed!");
+        document.getElementById("auth-status").textContent = error.message;
+        return
     }
-    showActivity(data.session ? 
-        "Account Created!" :
-        "Check your email to confirm your account."
+    showActivity(
+        document.getElementById("auth-status").textContent = data.session ? "Account Created!" : "Please check your email."
     )
 }
 
@@ -1227,6 +1237,7 @@ async function logIn() {
         showActivity(error.message);
         return;
     }
+    document.getElementById("auth-status").textContent == "Logged in!";
     showActivity("Logged in sucessfully!");
 }
 
@@ -1250,9 +1261,27 @@ async function logOut() {
 
 async function updateAuthUI() {
     const { data: { user } } = await supabase.auth.getUser();
+    if (error && error.name !== "AuthSessionMissingError") {
+        throw error;
+    }
+    if (user && currentUserId === user.id) return;
 
     document.getElementById("auth-panel").hidden = !!user;
     document.getElementById("app-workspace").hidden = !user;
+
+    if (!user) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        notes = [];
+        activeNoteId = null;
+        currentUserId = null;
+        if (realtimeChannel) {
+            await supabase.removeChannel(realtimeChannel);
+            realtimeChannel = null;
+        }
+        renderNotes();
+        return;
+    }
 
     if (user) {
         currentUserId = user.id;
@@ -1282,7 +1311,14 @@ async function updateAuthUI() {
             activeNoteId = notes[0]?.id || null;
             if (notes[0]) loadNoteIntoEditors(notes[0]);
             renderNotes();
-        } catch { showActivity("Cloud load failed"); }
+        } catch(error) {
+            console.error("Cloud load failed:", error);
+            currentUserId = null;
+            document.getElementById("auth-panel").hidden = false;
+            document.getElementById("app-workspace").hidden = true;
+            document.getElementById("auth-status").textContent = "Cloud load failed: " + error.message;
+            return;
+        }
         showActivity("Welcome Back");
         importSharedNote();
         startRealtimeSync();
@@ -1290,8 +1326,15 @@ async function updateAuthUI() {
 }
 
 supabase.auth.onAuthStateChange(() => {
-    updateAuthUI();
-})
+    if (event === "TOKEN_REFRESHED") return;
+
+    setTimeout(() => {
+        updateAuthUI().catch(error => {
+            console.error("Auth setup failed:", error);
+            document.getElementById("auth-stauts").textContent = error.message || "Could not connect to Supabase.";
+        });
+    }, 0)
+});
 
 setInterval(() => {
     refreshCloudNotes();
