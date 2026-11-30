@@ -139,9 +139,10 @@ async function CreateNote() {
         pinned: false,
         updatedAt: new Date().toISOString(),
         revision: 0,
-        ownerId: null,
+        ownerId: currentUserId,
         collaborators: [],
-        shareMode: (""|| "private")
+        shareMode: (""|| "private"),
+        role: "owner"
     };
     notes.push(note);
     activeNoteId = note.id;
@@ -185,11 +186,6 @@ function addElements(){
 
     if (mode === "html") {
         html.srcdoc = textarea.value;
-        if (html.contentDocument) {
-            html.contentDocument.open();
-            html.contentDocument.write(textarea.value || "");
-            html.contentDocument.close();
-        }
     }
     if (mode === "markdown") {
         markdown.innerHTML = convertToMarkdown(textarea.value);
@@ -1084,10 +1080,15 @@ function closeSharePanel() {
 
 let currentShareLink;
 function generateShareLink() {
-    
+    currentShareLink = null;
+    document.getElementById("share-link").value = "";
+    document.getElementById("copy-share-link").disabled = true;
+
     const note = notes.find(n => n.id === activeNoteId);
     if (!note) return alert("No note selected to share.");
+    if (note.role !== "owner") return alert("Only the owner can share this note.");
     const permission = document.getElementById("share-permission").value;
+    
 
     if (!note.cloudId) return alert("Save this note before sharing.");
     currentShareLink = `${window.location.origin}${window.location.pathname}#note=${note.cloudId}`;
@@ -1391,7 +1392,8 @@ let saveInProgress = false;
 async function refreshCloudNotes() {
     if (refreshRunning || saveInProgress || !currentUserId) return;
     const status = document.getElementById("save-status");
-    if (saveTimer || status.textContent !== "Saved") return;
+    const canRefresh = () => ["Saved", "Deleted"].includes(status.textContent);
+    if (saveTimer || !canRefresh()) return;
     refreshRunning = true;
     const accountId = currentUserId;
 
@@ -1451,6 +1453,7 @@ async function refreshCloudNotes() {
                 activeChanged = true;
             }
         }
+        // someting is wrong with this function, will come back to this later.
 
         if (changed) {
             saveLocalNotes();
@@ -1486,7 +1489,11 @@ async function startRealtimeSync() {
     async () => {
         await refreshCloudNotes();
     }
-    ).subscribe();
+    ).subscribe((status, error) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED OUT")  {
+            console.error("Realtime subscription failed:", status, error)
+        }
+    });
 }
 
 // plan: after all the app is done, I will add ai (for correcting spell errros, autofill, predict next and will think more abiout this)
