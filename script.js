@@ -384,8 +384,8 @@ function allListeners() {
     document.getElementById("signup-btn").addEventListener("click", signUp);
     document.getElementById("login-btn").addEventListener("click", logIn);
     document.getElementById("logout-btn").addEventListener("click", logOut);
-    importSharedNote();
 }
+
 
 async function deleteNote() {
     if (!activeNoteId) return;
@@ -1084,6 +1084,7 @@ function closeSharePanel() {
 
 let currentShareLink;
 function generateShareLink() {
+    
     const note = notes.find(n => n.id === activeNoteId);
     if (!note) return alert("No note selected to share.");
     const permission = document.getElementById("share-permission").value;
@@ -1153,16 +1154,18 @@ See you there!`;
 function importSharedNote() {
     const hash = window.location.hash;
 
-    if (hash.startsWith("#note=")) {
-        supabase.from("notes").select("*, note_collaborators(role)").eq("id", hash.slice(6)).maybeSingle().then(async ({data}) => {
-            if (!data) return showActivity("Note unavailable");
-            const { data: { user } } = await supabase.auth.getUser();
-            const note = {id: data.id, cloudId: data.id, ownerId: data.owner_id, title: data.title, content: data.content, contentFormat: data.content_format, revision: data.revision || 0, pinned: false, role: data.owner_id === user?.id ? "owner" : (data.note_collaborators?.[0]?.role || "viewer")};
-            notes = notes.filter(n => n.id !== note.id).concat(note); activeNoteId = note.id; loadNoteIntoEditors(note); renderNotes();
-            const editable = note.role === "owner" || note.role === "editor";
-            ["note-title", "note-content", "editor-type", "save-note", "delete-note", "note-pin"].forEach(id => document.getElementById(id).disabled = !editable);
-            history.replaceState(null, "", window.location.pathname + window.location.search);
-        });
+    if (hash.startsWith("#note")) {
+        if (!currentUserId) return;
+        const note = notes.find(n => n.cloudId === hash.slice(6));
+        if (!note) {
+            showActivity("Note unavailable or access not granted.");
+            return;
+        }
+        activeNoteId = note.id;
+        loadNoteIntoEditors(note);
+        renderNotes();
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        showActivity("Shared note opened!");
         return;
     }
 
