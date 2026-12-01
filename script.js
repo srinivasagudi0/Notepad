@@ -1341,7 +1341,12 @@ async function updateAuthUI() {
 
 
             activeNoteId = notes[0]?.id || null;
-            if (notes[0]) loadNoteIntoEditors(notes[0]);
+            loadNoteIntoEditors(notes[0] || {
+                title: "",
+                content: "",
+                contentFormat: "text",
+                role: "viewer"
+            });
             renderNotes();
         } catch(error) {
             console.error("Cloud load failed:", error);
