@@ -1134,10 +1134,12 @@ async function sendShareEmail() {
     }
 
     const note = notes.find(n => n.id === activeNoteId);
-    if (note?.cloudId) {
-        try { await inviteCollaborator(note.cloudId, email, document.getElementById("share-permission").value === "edit" ? "editor" : "viewer"); }
-        catch (error) { alert(error.message); return; }
-    }
+    
+    if (!note?.cloudId || note.role !== "owner") {
+            alert("Open a saved note you own before inviting someone.");
+            return;
+        }
+    const inviteLink = `${window.location.origin}${window.location.pathname}#note=${note.cloudId}`;
 
     const subject = "NOTEPAD - Shared Note Invitation";
     const body = `Hello! 
