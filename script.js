@@ -1438,6 +1438,15 @@ async function refreshCloudNotes() {
                 changed = true;
                 continue;
             }
+            const remoteRole = remote.owner_id === accountId
+                ? "owner"
+                : (remote.note_collaborators?.[0]?.role || "viewer");
+
+            if (local.role !== remoteRole) {
+                local.role = remoteRole;
+                changed = true;
+                if (local.id === activeNoteId) activeChanged = true;
+            }
             const remoteNewer =
                 (remote.revision || 0) > (local.revision || 0) ||
                 (remote.updated_at && local.updatedAt &&
