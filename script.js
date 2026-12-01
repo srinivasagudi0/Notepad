@@ -1235,20 +1235,32 @@ async function signUp() {
 }
 
 async function logIn() {
-    const email = document.getElementById("auth-email").value.trim();
+    const emailInput = document.getElementById("auth-email");
+    const email = emailInput.value.trim();
     const password = document.getElementById("auth-password").value;
+    const status = document.getElementById("auth-status");
 
-    const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password
-    })
-
-    if (error) {
-        showActivity(error.message);
+    if (!email || !password) {
+        status.textContent = "Enter your email and password.";
         return;
     }
-    document.getElementById("auth-status").textContent == "Logged in!";
-    showActivity("Logged in sucessfully!");
+
+    if (!emailInput.checkValidity()) {
+        status.textContent = "Enter a valid email address.";
+        return;
+    }
+
+    status.textContent = "Logging in…";
+
+    try {
+        const { error } = await supabase.auth.signInWithPassword({
+            email,
+            password
+        });
+        status.textContent = error ? error.message : "Logged in!";
+    } catch {
+        status.textContent = "Could not connect. Check your connection and try again.";
+    }
 }
 
 async function logOut() {
