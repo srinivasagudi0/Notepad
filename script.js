@@ -111,12 +111,13 @@ function SaveCurrent() {
 }
 
 async function saveBeforeLeaving() {
+    const hadPendingSave = saveTimer != null;
     clearTimeout(saveTimer);
     saveTimer = null;
-    const note = notes.find(n => n.id === activeNoteId)
+    const note = notes.find(n => n.id === activeNoteId);
     if (!note || note.role === "viewer") return;
     const status = document.getElementById("save-status").textContent;
-    if (!note.cloudId || status !== "Saved" || saveInProgress) {
+    if (hadPendingSave || !note.cloudId || status !== "Saved" || saveInProgress) {
         await SaveCurrent();
     }
 }
@@ -1264,7 +1265,7 @@ async function logIn() {
 }
 
 async function logOut() {
-    try {await SaveCurrent();} 
+    try { await saveBeforeLeaving(); } 
     catch (error) {
         showActivity("Save failed, retry logging in");
         return;
