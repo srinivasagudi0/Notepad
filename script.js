@@ -841,6 +841,8 @@ function connectRichToolbar() {
 
 function loadNoteIntoEditors(note) {
     if (!note) return;
+    closeSharePanel();
+    currentShareLink = null;
     const editable = note.role !== "viewer";
 
     document.getElementById("note-title").readOnly = !editable;
