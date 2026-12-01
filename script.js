@@ -1275,7 +1275,7 @@ async function logOut() {
 }
 
 async function updateAuthUI() {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user }, error } = await supabase.auth.getUser();
     if (error && error.name !== "AuthSessionMissingError") {
         throw error;
     }
@@ -1340,13 +1340,13 @@ async function updateAuthUI() {
     }
 }
 
-supabase.auth.onAuthStateChange(() => {
+supabase.auth.onAuthStateChange((event) => {
     if (event === "TOKEN_REFRESHED") return;
 
     setTimeout(() => {
         updateAuthUI().catch(error => {
             console.error("Auth setup failed:", error);
-            document.getElementById("auth-stauts").textContent = error.message || "Could not connect to Supabase.";
+            document.getElementById("auth-status").textContent = error.message || "Could not connect to Supabase.";
         });
     }, 0)
 });
